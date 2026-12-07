@@ -304,19 +304,21 @@
 </gpx>`;
   }
 
-  const CAIRN_SVG = `
+  function makeCairnSvg(gradId) {
+    return `
     <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <defs>
-        <linearGradient id="mkCairnGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stop-color="#1E4D6B" />
           <stop offset="100%" stop-color="#0F2D42" />
         </linearGradient>
       </defs>
       <path d="M 38.49,21.84 C 35.15,17.64 37.76,8.40 48.65,4.78 C 58.87,1.36 67.85,5.24 68.20,12.35 C 68.44,18.20 59.81,22.21 49.46,24.38 C 43.60,25.54 40.63,24.32 38.49,21.84 Z" fill="#FF5A36" />
-      <path d="M 22.97,50.53 C 18.76,45.02 25.09,35.05 50.03,29.77 C 73.92,24.69 87.58,28.75 86.59,38.43 C 85.69,45.50 71.35,49.76 52.94,52.36 C 34.02,55.06 26.07,54.31 22.97,50.53 Z" fill="url(#mkCairnGrad)" />
-      <path d="M 15.45,84.52 C 10.86,76.98 15.86,64.08 31.83,59.91 C 47.11,55.87 68.27,52.86 85.56,53.76 C 96.62,54.44 100.77,65.07 97.36,73.18 C 94.58,79.43 79.42,82.70 57.60,86.07 C 34.39,89.67 19.28,90.42 15.45,84.52 Z" fill="url(#mkCairnGrad)" />
+      <path d="M 22.97,50.53 C 18.76,45.02 25.09,35.05 50.03,29.77 C 73.92,24.69 87.58,28.75 86.59,38.43 C 85.69,45.50 71.35,49.76 52.94,52.36 C 34.02,55.06 26.07,54.31 22.97,50.53 Z" fill="url(#${gradId})" />
+      <path d="M 15.45,84.52 C 10.86,76.98 15.86,64.08 31.83,59.91 C 47.11,55.87 68.27,52.86 85.56,53.76 C 96.62,54.44 100.77,65.07 97.36,73.18 C 94.58,79.43 79.42,82.70 57.60,86.07 C 34.39,89.67 19.28,90.42 15.45,84.52 Z" fill="url(#${gradId})" />
     </svg>
   `;
+  }
 
   const SHADOW_CSS = `
     :host {
@@ -744,14 +746,14 @@
     const container = document.createElement("div");
     container.innerHTML = `
       <button type="button" class="launcher" id="launcher" title="Ouvrir GPX Event Organizer" aria-expanded="false">
-        ${CAIRN_SVG}
+        ${makeCairnSvg("mkCairnGradLauncher")}
         <span>GPX</span>
       </button>
 
       <section class="panel is-hidden" id="panel" role="dialog" aria-label="GPX Event Organizer">
         <header class="panel-header">
           <div class="brand">
-            ${CAIRN_SVG}
+            ${makeCairnSvg("mkCairnGradHeader")}
             <span class="brand-title">GPX Event Organizer</span>
             <span class="mode-pill" id="mode-pill"></span>
           </div>
