@@ -83,7 +83,7 @@ L'archive est générée dans `dist/gpx-event-organizer-v<version>.zip`.
 L'extension est **100 % gratuite et open-source** ([licence MIT](LICENSE)).  
 Si elle vous fait gagner du temps dans l'organisation de vos traces GPS, vous pouvez offrir un café de manière totalement libre et facultative :
 
-👉 **[Offrir un café sur Buy Me a Coffee](https://buymeacoffee.com/TON_PSEUDO)**
+👉 **[Offrir un café sur Buy Me a Coffee](https://buymeacoffee.com/Zach_myKairn)**
 
 ---
 
