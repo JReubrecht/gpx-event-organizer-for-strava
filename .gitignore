@@ -1,0 +1,26 @@
+# Packaging Chrome Web Store
+dist/
+*.zip
+
+# Configuration locale de l'hôte natif
+native/config.json
+config.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+
+# Environnement & OS
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Éditeurs & dépendances temporaires
+.vscode/
+.idea/
+*.swp
+*.swo
+node_modules/
