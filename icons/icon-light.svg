@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bgLight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F8FAFC" />
+    </linearGradient>
+    <linearGradient id="trailPetrol" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E4D6B" />
+      <stop offset="100%" stop-color="#0F2D42" />
+    </linearGradient>
+  </defs>
+
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bgLight)" stroke="#E2E8F0" stroke-width="2" />
+
+  <!-- Sentier en lacets Pétrole (sans vert) -->
+  <path
+    d="M 28 92 H 70 A 14 14 0 0 0 70 64 H 50 A 14 14 0 0 1 50 36 H 64"
+    stroke="url(#trailPetrol)"
+    stroke-width="8.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Galet sommital Corail incliné (-14°) -->
+  <ellipse cx="92" cy="36" rx="13" ry="9.5" transform="rotate(-14 92 36)" fill="#FF5A36" />
+</svg>

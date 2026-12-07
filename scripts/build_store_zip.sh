@@ -24,7 +24,7 @@ if [ -z "$VERSION" ]; then
 fi
 
 mkdir -p "$DIST_DIR"
-OUTPUT_ZIP="$DIST_DIR/gpx-event-organizer-v${VERSION}.zip"
+OUTPUT_ZIP="$DIST_DIR/gpx-track-pack-v${VERSION}.zip"
 rm -f "$OUTPUT_ZIP"
 
 FILES=(

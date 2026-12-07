@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GPX Event Organizer for Strava</title>
+    <title>GPX Track Pack for Strava</title>
     <style>
       :root {
         --mk-font-sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system,
@@ -23,7 +23,7 @@
         --mk-petrol-soft: rgba(15, 45, 66, 0.06);
         --mk-coral: #ff5a36;
         --mk-coral-hover: #e34a28;
-        --mk-coral-soft: rgba(255, 90, 54, 0.12);
+        --mk-emerald: #14c38e;
         --mk-ok: #047857;
         --mk-err: #b91c1c;
       }
@@ -34,7 +34,7 @@
 
       body {
         margin: 0;
-        width: 368px;
+        width: 372px;
         font-family: var(--mk-font-sans);
         background: var(--mk-bg);
         color: var(--mk-text);
@@ -48,7 +48,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        padding: 14px 16px;
+        padding: 13px 16px;
         background: var(--mk-surface);
         border-bottom: 1px solid var(--mk-border);
       }
@@ -61,8 +61,8 @@
       }
 
       .brand-mark {
-        width: 28px;
-        height: 28px;
+        width: 30px;
+        height: 30px;
         flex-shrink: 0;
       }
 
@@ -80,11 +80,23 @@
         color: var(--mk-text-muted);
       }
 
+      .kbd-hint {
+        font-family: var(--mk-font-mono);
+        font-size: 10px;
+        font-weight: 600;
+        color: var(--mk-petrol-light);
+        background: var(--mk-surface-subtle);
+        border: 1px solid var(--mk-border);
+        border-radius: 5px;
+        padding: 2px 6px;
+        flex-shrink: 0;
+      }
+
       .main {
-        padding: 14px 16px 16px;
+        padding: 14px 16px 14px;
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 13px;
       }
 
       .section {
@@ -314,34 +326,18 @@
         line-height: 1.35;
       }
 
-      .actions {
+      .status-bar {
         display: flex;
         align-items: center;
-        gap: 10px;
-      }
-
-      .btn-primary {
-        flex: 1;
-        padding: 8px 14px;
-        border: none;
-        border-radius: 7px;
-        background: var(--mk-coral);
-        color: #ffffff;
-        font-family: var(--mk-font-sans);
-        font-weight: 600;
-        font-size: 12.5px;
-        cursor: pointer;
-        transition: background-color 0.14s ease;
-      }
-
-      .btn-primary:hover {
-        background: var(--mk-coral-hover);
+        justify-content: space-between;
+        gap: 8px;
+        min-height: 24px;
       }
 
       .status {
-        min-height: 16px;
-        font-size: 11.5px;
+        font-size: 11px;
         font-weight: 500;
+        color: var(--mk-text-muted);
       }
 
       .status.ok {
@@ -350,6 +346,27 @@
 
       .status.err {
         color: var(--mk-err);
+      }
+
+      .btn-secondary {
+        padding: 4px 9px;
+        border-radius: 6px;
+        border: 1px solid var(--mk-border);
+        background: var(--mk-surface);
+        color: var(--mk-text-secondary);
+        font-family: var(--mk-font-sans);
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.14s ease, border-color 0.14s ease,
+          color 0.14s ease;
+        flex-shrink: 0;
+      }
+
+      .btn-secondary:hover {
+        background: var(--mk-surface-subtle);
+        border-color: var(--mk-border-strong);
+        color: var(--mk-text);
       }
 
       .footer {
@@ -404,7 +421,7 @@
         >
           <defs>
             <linearGradient
-              id="cairnGradPopup"
+              id="mkTrackPackGradPopup"
               x1="0%"
               y1="0%"
               x2="100%"
@@ -415,23 +432,27 @@
             </linearGradient>
           </defs>
           <path
-            d="M 38.49,21.84 C 35.15,17.64 37.76,8.40 48.65,4.78 C 58.87,1.36 67.85,5.24 68.20,12.35 C 68.44,18.20 59.81,22.21 49.46,24.38 C 43.60,25.54 40.63,24.32 38.49,21.84 Z"
+            d="M 14,82 H 58 A 15,15 0 0 0 58,52 H 36 A 15,15 0 0 1 36,22 H 54"
+            stroke="url(#mkTrackPackGradPopup)"
+            stroke-width="9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <ellipse
+            cx="81"
+            cy="22"
+            rx="13"
+            ry="9.5"
+            transform="rotate(-14 81 22)"
             fill="#FF5A36"
-          />
-          <path
-            d="M 22.97,50.53 C 18.76,45.02 25.09,35.05 50.03,29.77 C 73.92,24.69 87.58,28.75 86.59,38.43 C 85.69,45.50 71.35,49.76 52.94,52.36 C 34.02,55.06 26.07,54.31 22.97,50.53 Z"
-            fill="url(#cairnGradPopup)"
-          />
-          <path
-            d="M 15.45,84.52 C 10.86,76.98 15.86,64.08 31.83,59.91 C 47.11,55.87 68.27,52.86 85.56,53.76 C 96.62,54.44 100.77,65.07 97.36,73.18 C 94.58,79.43 79.42,82.70 57.60,86.07 C 34.39,89.67 19.28,90.42 15.45,84.52 Z"
-            fill="url(#cairnGradPopup)"
           />
         </svg>
         <div>
-          <h1 class="brand-title">GPX Event Organizer</h1>
-          <p class="brand-sub">Classement local pour Strava (non affilié)</p>
+          <h1 class="brand-title">GPX Track Pack</h1>
+          <p class="brand-sub">Collecteur GPX local pour Strava (non affilié)</p>
         </div>
       </div>
+      <span class="kbd-hint" title="Raccourci clavier sur une page Strava">Alt+G</span>
     </header>
 
     <main class="main">
@@ -501,7 +522,7 @@
             <input
               id="opt-root-folder"
               type="text"
-              placeholder="GPX_Organizer"
+              placeholder="GPX_Track_Pack"
             />
           </div>
 
@@ -525,13 +546,12 @@
         </div>
       </section>
 
-      <div class="actions">
-        <button type="button" id="btn-save" class="btn-primary">
-          Enregistrer les réglages
+      <div class="status-bar">
+        <span id="opt-status" class="status" role="status">Enregistré automatiquement</span>
+        <button type="button" id="btn-clear-history" class="btn-secondary">
+          Réinitialiser l'historique local
         </button>
       </div>
-
-      <div id="opt-status" class="status" role="status"></div>
     </main>
 
     <footer class="footer">

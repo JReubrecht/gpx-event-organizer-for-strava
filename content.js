@@ -1,9 +1,13 @@
 (() => {
   const HOST_ID = "gpx-eo-host";
   const SUPPORT_URL = "https://buymeacoffee.com/Zach_myKairn";
+  const MAX_RECENT_EVENTS = 5;
+  const MAX_EXPORTED_HASHES = 200;
+  const MAX_LOCKED_STARTS = 20;
+  const QUICK_LABELS = ["Ref 1", "Top 10", "Reco", "Allure cible", "Course"];
 
   const DEFAULT_SETTINGS = {
-    rootFolder: "GPX_Organizer",
+    rootFolder: "GPX_Track_Pack",
     sortStrategy: "event",
     saveAs: false,
     useNative: false
@@ -32,10 +36,25 @@
   let lastObservedPath = window.location.pathname;
   let storageListenerAttached = false;
   let activeRefreshCallback = null;
+  let activeWindowKeydownHandler = null;
 
   function getActivityIdFromPath(pathname) {
     const match = String(pathname || "").match(/^\/activities\/(\d+)/);
     return match ? match[1] : null;
+  }
+
+  // Hash local djb2 uniquement en mémoire/storage local (jamais écrit dans le GPX).
+  function hashActivityId(activityId) {
+    const str = String(activityId || "");
+    let hash = 5381;
+    for (let i = 0; i < str.length; i += 1) {
+      hash = ((hash << 5) + hash) ^ str.charCodeAt(i);
+    }
+    return (hash >>> 0).toString(16).padStart(8, "0");
+  }
+
+  function normalizeEventKey(eventName) {
+    return String(eventName || "").trim().toLowerCase();
   }
 
   function cleanFilePart(str, fallback = "") {
@@ -266,7 +285,8 @@
       folder,
       stem,
       fileBaseName,
-      dirPrefix: (useNative ? "<Dossier natif>" : "Téléchargements") +
+      dirPrefix:
+        (useNative ? "<Dossier natif>" : "Téléchargements") +
         (dirParts.length ? `/${dirParts.join("/")}/` : "/")
     };
   }
@@ -289,7 +309,7 @@
     });
 
     return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="GPX Event Organizer for Strava"
+<gpx version="1.1" creator="GPX Track Pack for Strava"
   xmlns="http://www.topografix.com/GPX/1/1">
   <metadata>
     <name>${escapeXml(trackName)}</name>
@@ -304,7 +324,7 @@
 </gpx>`;
   }
 
-  function makeCairnSvg(gradId) {
+  function makeTrackPackSvg(gradId) {
     return `
     <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <defs>
@@ -313,11 +333,30 @@
           <stop offset="100%" stop-color="#0F2D42" />
         </linearGradient>
       </defs>
-      <path d="M 38.49,21.84 C 35.15,17.64 37.76,8.40 48.65,4.78 C 58.87,1.36 67.85,5.24 68.20,12.35 C 68.44,18.20 59.81,22.21 49.46,24.38 C 43.60,25.54 40.63,24.32 38.49,21.84 Z" fill="#FF5A36" />
-      <path d="M 22.97,50.53 C 18.76,45.02 25.09,35.05 50.03,29.77 C 73.92,24.69 87.58,28.75 86.59,38.43 C 85.69,45.50 71.35,49.76 52.94,52.36 C 34.02,55.06 26.07,54.31 22.97,50.53 Z" fill="url(#${gradId})" />
-      <path d="M 15.45,84.52 C 10.86,76.98 15.86,64.08 31.83,59.91 C 47.11,55.87 68.27,52.86 85.56,53.76 C 96.62,54.44 100.77,65.07 97.36,73.18 C 94.58,79.43 79.42,82.70 57.60,86.07 C 34.39,89.67 19.28,90.42 15.45,84.52 Z" fill="url(#${gradId})" />
+      <path d="M 14,82 H 58 A 15,15 0 0 0 58,52 H 36 A 15,15 0 0 1 36,22 H 54" stroke="url(#${gradId})" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" />
+      <ellipse cx="81" cy="22" rx="13" ry="9.5" transform="rotate(-14 81 22)" fill="#FF5A36" />
     </svg>
   `;
+  }
+
+  function applyQuickLabelToName(currentName, label) {
+    const trimmed = String(currentName || "").trim();
+    if (!trimmed || trimmed.toLowerCase() === "trace") {
+      return label;
+    }
+
+    for (const existing of QUICK_LABELS) {
+      if (trimmed.toLowerCase() === existing.toLowerCase()) {
+        return label;
+      }
+      const prefix = `${existing} - `;
+      if (trimmed.toLowerCase().startsWith(prefix.toLowerCase())) {
+        const rest = trimmed.slice(prefix.length).trim();
+        return rest ? `${label} - ${rest}` : label;
+      }
+    }
+
+    return `${label} - ${trimmed}`;
   }
 
   const SHADOW_CSS = `
@@ -337,50 +376,133 @@
       box-sizing: border-box;
     }
 
+    .launcher-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 7px;
+    }
+
+    .pill-toast {
+      max-width: 300px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 500;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .pill-toast.is-ok {
+      background: #047857;
+    }
+
+    .pill-toast.is-err {
+      background: #b91c1c;
+    }
+
+    .launcher-group {
+      display: inline-flex;
+      align-items: center;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease,
+        transform 0.14s ease;
+    }
+
+    .launcher-group:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+      transform: translateY(-1px);
+    }
+
     .launcher {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      height: 36px;
-      padding: 0 12px 0 9px;
-      border-radius: 999px;
-      border: 1px solid #e2e8f0;
-      background: rgba(255, 255, 255, 0.95);
+      height: 100%;
+      padding: 0 10px 0 9px;
+      border: none;
+      background: transparent;
       color: #0f172a;
       font-family: inherit;
       font-size: 12px;
       font-weight: 600;
       letter-spacing: -0.01em;
       cursor: pointer;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
-      backdrop-filter: blur(8px);
-      transition: border-color 0.14s ease, box-shadow 0.14s ease,
-        transform 0.14s ease, background-color 0.14s ease;
     }
 
     .launcher:hover {
-      background: #ffffff;
-      border-color: #cbd5e1;
-      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
-      transform: translateY(-1px);
+      background: #f8fafc;
     }
 
     .launcher svg {
-      width: 18px;
-      height: 18px;
+      width: 19px;
+      height: 19px;
       flex-shrink: 0;
     }
 
+    .exported-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #14c38e;
+      box-shadow: 0 0 0 2px rgba(20, 195, 142, 0.22);
+      flex-shrink: 0;
+    }
+
+    .quick-divider {
+      width: 1px;
+      height: 18px;
+      background: #e2e8f0;
+    }
+
+    .quick-export-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 100%;
+      border: none;
+      background: transparent;
+      color: #ff5a36;
+      cursor: pointer;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .quick-export-btn:hover:not(:disabled) {
+      background: rgba(255, 90, 54, 0.1);
+      color: #e34a28;
+    }
+
+    .quick-export-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .quick-export-btn.is-ok {
+      color: #047857;
+      background: rgba(20, 195, 142, 0.12);
+    }
+
     .panel {
-      width: 384px;
+      width: 396px;
       max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
       background: #f8fafc;
       color: #0f172a;
       border: 1px solid #e2e8f0;
       border-radius: 12px;
       box-shadow: 0 20px 44px -14px rgba(15, 23, 42, 0.22),
         0 2px 6px rgba(15, 23, 42, 0.06);
-      overflow: hidden;
       font-size: 12.5px;
       line-height: 1.45;
     }
@@ -393,7 +515,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       padding: 11px 14px;
       background: #ffffff;
       border-bottom: 1px solid #e2e8f0;
@@ -420,6 +542,24 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .header-pills {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .exported-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(20, 195, 142, 0.14);
+      color: #047857;
+      border: 1px solid rgba(20, 195, 142, 0.35);
+      white-space: nowrap;
     }
 
     .mode-pill {
@@ -455,10 +595,10 @@
     }
 
     .panel-body {
-      padding: 13px 14px 14px;
+      padding: 12px 14px 13px;
       display: flex;
       flex-direction: column;
-      gap: 11px;
+      gap: 10px;
     }
 
     .block-label {
@@ -529,10 +669,36 @@
       grid-column: 1 / -1;
     }
 
+    .field-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
     .field label {
       font-size: 11px;
       font-weight: 600;
       color: #334155;
+    }
+
+    .redetect-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      border: none;
+      background: none;
+      padding: 0;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #1e4d6b;
+      cursor: pointer;
+    }
+
+    .redetect-btn:hover {
+      color: #0f2d42;
+      text-decoration: underline;
     }
 
     .field input {
@@ -574,6 +740,71 @@
       font-weight: 600;
       color: #64748b;
       pointer-events: none;
+    }
+
+    .chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .chip-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #334155;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 500;
+      cursor: pointer;
+      max-width: 100%;
+      transition: background-color 0.12s ease, border-color 0.12s ease,
+        color 0.12s ease;
+    }
+
+    .chip-btn:hover {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #0f172a;
+    }
+
+    .chip-btn.is-active {
+      background: rgba(15, 45, 66, 0.08);
+      border-color: #0f2d42;
+      color: #0f2d42;
+      font-weight: 600;
+    }
+
+    .chip-count {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo,
+        Consolas, monospace;
+      font-size: 9.5px;
+      color: #047857;
+      font-weight: 600;
+    }
+
+    .sub-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+      font-size: 11px;
+      color: #475569;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .sub-check input[type="checkbox"] {
+      accent-color: #0f2d42;
+      width: 13px;
+      height: 13px;
+      margin: 0;
+      cursor: pointer;
     }
 
     .preview-box {
@@ -715,6 +946,10 @@
   `;
 
   function removeWidget() {
+    if (activeWindowKeydownHandler) {
+      window.removeEventListener("keydown", activeWindowKeydownHandler);
+      activeWindowKeydownHandler = null;
+    }
     const existing = document.getElementById(HOST_ID);
     if (existing) existing.remove();
     currentActivityId = null;
@@ -725,7 +960,15 @@
     removeWidget();
     currentActivityId = activityId;
 
-    const stored = await chrome.storage.local.get(["lastEvent", "settings"]);
+    const stored = await chrome.storage.local.get([
+      "lastEvent",
+      "recentEvents",
+      "eventCounts",
+      "exportedActivityHashes",
+      "lockedStartByEvent",
+      "lockStartEnabled",
+      "settings"
+    ]);
     if (getActivityIdFromPath(window.location.pathname) !== activityId) {
       return;
     }
@@ -734,6 +977,27 @@
     if (!STRATEGY_META[activeSettings.sortStrategy]) {
       activeSettings.sortStrategy = "event";
     }
+
+    let recentEvents = Array.isArray(stored.recentEvents)
+      ? stored.recentEvents.filter((v) => typeof v === "string" && v.trim())
+      : [];
+    if (!recentEvents.length && stored.lastEvent) {
+      recentEvents = [String(stored.lastEvent)];
+    }
+    let eventCounts =
+      stored.eventCounts && typeof stored.eventCounts === "object"
+        ? { ...stored.eventCounts }
+        : {};
+    let exportedHashes = Array.isArray(stored.exportedActivityHashes)
+      ? [...stored.exportedActivityHashes]
+      : [];
+    let lockedStartByEvent =
+      stored.lockedStartByEvent && typeof stored.lockedStartByEvent === "object"
+        ? { ...stored.lockedStartByEvent }
+        : {};
+    let lockStartEnabled = Boolean(stored.lockStartEnabled);
+
+    const activityHash = hashActivityId(activityId);
 
     const host = document.createElement("div");
     host.id = HOST_ID;
@@ -745,24 +1009,41 @@
 
     const container = document.createElement("div");
     container.innerHTML = `
-      <button type="button" class="launcher" id="launcher" title="Ouvrir GPX Event Organizer" aria-expanded="false">
-        ${makeCairnSvg("mkCairnGradLauncher")}
-        <span>GPX</span>
-      </button>
-
-      <section class="panel is-hidden" id="panel" role="dialog" aria-label="GPX Event Organizer">
-        <header class="panel-header">
-          <div class="brand">
-            ${makeCairnSvg("mkCairnGradHeader")}
-            <span class="brand-title">GPX Event Organizer</span>
-            <span class="mode-pill" id="mode-pill"></span>
-          </div>
-          <button type="button" class="close-btn" id="close-btn" title="Fermer (Échap)" aria-label="Fermer">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
+      <div class="launcher-wrap" id="launcher-wrap">
+        <div class="pill-toast is-hidden" id="pill-toast" role="status"></div>
+        <div class="launcher-group">
+          <button type="button" class="launcher" id="launcher" title="Ouvrir GPX Track Pack (Alt+G)" aria-expanded="false">
+            ${makeTrackPackSvg("mkTrackPackGradLauncher")}
+            <span>GPX</span>
+            <span class="exported-dot is-hidden" id="launcher-exported-dot" title="Activité déjà exportée localement"></span>
+          </button>
+          <span class="quick-divider" aria-hidden="true"></span>
+          <button type="button" class="quick-export-btn" id="quick-export-btn" title="Export rapide 1 clic (événement mémorisé)" aria-label="Export rapide 1 clic">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
           </button>
+        </div>
+      </div>
+
+      <section class="panel is-hidden" id="panel" role="dialog" aria-label="GPX Track Pack">
+        <header class="panel-header">
+          <div class="brand">
+            ${makeTrackPackSvg("mkTrackPackGradHeader")}
+            <span class="brand-title">GPX Track Pack</span>
+          </div>
+          <div class="header-pills">
+            <span class="exported-badge is-hidden" id="exported-badge">Déjà exportée</span>
+            <span class="mode-pill" id="mode-pill"></span>
+            <button type="button" class="close-btn" id="close-btn" title="Fermer (Échap)" aria-label="Fermer">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
         </header>
 
         <div class="panel-body">
@@ -778,9 +1059,18 @@
           </div>
 
           <div class="fields-card">
-            <div class="field">
-              <label for="f-event">Événement</label>
+            <div class="field is-full">
+              <div class="field-head">
+                <label for="f-event">Événement / Pack</label>
+                <button type="button" class="redetect-btn" id="redetect-btn" title="Relire les infos de la page Strava">↺ Re-détecter</button>
+              </div>
               <input id="f-event" type="text" placeholder="Ex : UTMB 2026" />
+              <div class="chips-row is-hidden" id="recent-events-bar"></div>
+            </div>
+
+            <div class="field">
+              <label for="f-name">Nom de la trace</label>
+              <input id="f-name" type="text" placeholder="Ex : Ref 1 - Col Bonhomme" />
             </div>
 
             <div class="field">
@@ -792,13 +1082,16 @@
             </div>
 
             <div class="field is-full">
-              <label for="f-name">Nom de la trace</label>
-              <input id="f-name" type="text" placeholder="Ex : Reco Col du Bonhomme" />
+              <div class="chips-row" id="quick-labels-bar"></div>
             </div>
 
             <div class="field is-full">
               <label for="f-date">Date &amp; heure de départ</label>
               <input id="f-date" type="datetime-local" />
+              <label class="sub-check">
+                <input id="f-lock-start" type="checkbox" />
+                <span>Aligner le départ sur l'événement (comparaison / replay)</span>
+              </label>
             </div>
           </div>
 
@@ -817,7 +1110,7 @@
         </div>
 
         <footer class="panel-footer">
-          <span>100 % local · Open-source</span>
+          <span>100 % local · Alt+G</span>
           <a class="support-link" href="${SUPPORT_URL}" target="_blank" rel="noopener noreferrer">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M20.216 6.415l-.132-.666c-.119-.598-.388-1.163-1.001-1.379-.197-.069-.42-.098-.57-.241-.152-.143-.196-.366-.231-.572-.065-.378-.125-.756-.192-1.133-.057-.325-.102-.69-.25-.987-.195-.4-.597-.634-.996-.788a5.723 5.723 0 00-.626-.194c-1-.263-2.05-.36-3.077-.416a25.834 25.834 0 00-3.7.062c-.915.083-1.88.184-2.75.5-.318.116-.646.256-.888.501-.297.302-.393.77-.177 1.146.154.267.415.456.692.58.36.162.737.284 1.123.366 1.075.238 2.189.331 3.287.37 1.218.05 2.437.01 3.65-.118.299-.033.598-.073.896-.119.352-.054.578-.513.474-.834-.124-.383-.457-.531-.834-.473-.466.074-.96.108-1.382.146-1.177.08-2.358.082-3.536.006a22.228 22.228 0 01-1.157-.107c-.086-.01-.18-.025-.258-.036-.243-.036-.484-.08-.724-.13-.111-.027-.111-.185 0-.212h.005c.277-.06.557-.108.838-.147h.002c.131-.009.263-.032.394-.048a25.076 25.076 0 013.426-.12c.674.019 1.347.067 2.017.144l.228.031c.267.04.533.088.798.145.392.085.895.113 1.07.542.055.137.08.288.111.431l.319 1.484a.237.237 0 01-.199.284h-.003c-.037.006-.075.01-.112.015a36.704 36.704 0 01-4.743.295 37.059 37.059 0 01-4.699-.304c-.14-.017-.293-.042-.417-.06-.326-.048-.649-.108-.973-.161-.393-.065-.768-.032-1.123.161-.29.16-.527.404-.675.701-.154.316-.199.66-.267 1-.069.34-.176.707-.135 1.056.087.753.613 1.365 1.37 1.502a39.69 39.69 0 0011.343.376.483.483 0 01.535.53l-.071.697-1.018 9.907c-.041.41-.047.832-.125 1.237-.122.637-.553 1.028-1.182 1.171-.577.131-1.165.2-1.756.205-.656.004-1.31-.025-1.966-.022-.699.004-1.556-.06-2.095-.58-.475-.458-.54-1.174-.605-1.793l-.731-7.013-.322-3.094c-.037-.351-.286-.695-.678-.678-.336.015-.718.3-.678.679l.228 2.185.949 9.112c.147 1.344 1.174 2.068 2.446 2.272.742.12 1.503.144 2.257.156.966.016 1.942.053 2.892-.122 1.408-.258 2.465-1.198 2.616-2.657.34-3.332.683-6.663 1.024-9.995l.215-2.087a.484.484 0 01.39-.426c.402-.078.787-.212 1.074-.518.455-.488.546-1.124.385-1.766zm-1.478.772c-.145.137-.363.201-.578.233-2.416.359-4.866.54-7.308.46-1.748-.06-3.477-.254-5.207-.498-.17-.024-.353-.055-.47-.18-.22-.236-.111-.71-.054-.995.052-.26.152-.609.463-.646.484-.057 1.046.148 1.526.22.577.088 1.156.159 1.737.212 2.48.226 5.002.19 7.472-.14.45-.06.899-.13 1.345-.21.399-.072.84-.206 1.08.206.166.281.188.657.162.974a.544.544 0 01-.169.364zm-6.159 3.9c-.862.37-1.84.788-3.109.788a5.884 5.884 0 01-1.569-.217l.877 9.004c.065.78.717 1.38 1.5 1.38 0 0 1.243.065 1.658.065.447 0 1.786-.065 1.786-.065.783 0 1.434-.6 1.499-1.38l.94-9.95a3.996 3.996 0 00-1.322-.238c-.826 0-1.491.284-2.26.613z" />
@@ -830,16 +1123,25 @@
     shadow.appendChild(container);
     document.body.appendChild(host);
 
+    const launcherWrap = shadow.getElementById("launcher-wrap");
+    const pillToast = shadow.getElementById("pill-toast");
     const launcherBtn = shadow.getElementById("launcher");
+    const launcherExportedDot = shadow.getElementById("launcher-exported-dot");
+    const quickExportBtn = shadow.getElementById("quick-export-btn");
     const panelEl = shadow.getElementById("panel");
     const closeBtn = shadow.getElementById("close-btn");
+    const exportedBadge = shadow.getElementById("exported-badge");
     const modePill = shadow.getElementById("mode-pill");
     const strategyBtns = Array.from(shadow.querySelectorAll(".seg-btn"));
     const strategyHint = shadow.getElementById("strategy-hint");
+    const redetectBtn = shadow.getElementById("redetect-btn");
     const eventInput = shadow.getElementById("f-event");
-    const distanceInput = shadow.getElementById("f-distance");
+    const recentEventsBar = shadow.getElementById("recent-events-bar");
     const nameInput = shadow.getElementById("f-name");
+    const distanceInput = shadow.getElementById("f-distance");
+    const quickLabelsBar = shadow.getElementById("quick-labels-bar");
     const dateInput = shadow.getElementById("f-date");
+    const lockStartCheck = shadow.getElementById("f-lock-start");
     const saveAsCheck = shadow.getElementById("f-save-as");
     const previewEl = shadow.getElementById("preview-path");
     const exportBtn = shadow.getElementById("export-btn");
@@ -847,15 +1149,117 @@
 
     let initDate = new Date();
     let initializedFromPage = false;
+    let pillToastTimer = null;
 
-    function hydrateFromPage() {
+    function showPillToast(message, tone = "ok") {
+      if (pillToastTimer) {
+        clearTimeout(pillToastTimer);
+        pillToastTimer = null;
+      }
+      pillToast.textContent = message;
+      pillToast.className = `pill-toast ${tone === "err" ? "is-err" : "is-ok"}`;
+      pillToastTimer = setTimeout(() => {
+        pillToast.classList.add("is-hidden");
+      }, 2800);
+    }
+
+    function syncExportedStateUi() {
+      const isExported = exportedHashes.includes(activityHash);
+      launcherExportedDot.classList.toggle("is-hidden", !isExported);
+      exportedBadge.classList.toggle("is-hidden", !isExported);
+    }
+
+    function applyLockedDateIfNeeded(eventName) {
+      if (!lockStartEnabled) return;
+      const key = normalizeEventKey(eventName);
+      if (key && lockedStartByEvent[key]) {
+        dateInput.value = lockedStartByEvent[key];
+      }
+    }
+
+    function hydrateFromPage({ force = false } = {}) {
       const meta = scrapePageMeta();
       initDate = parseInitialDate(meta.rawTime);
-      eventInput.value = stored.lastEvent || "";
-      nameInput.value = meta.title;
-      distanceInput.value = meta.distanceKm;
-      dateInput.value = toDatetimeLocalValue(initDate);
-      initializedFromPage = true;
+
+      if (force || !initializedFromPage) {
+        if (!initializedFromPage) {
+          eventInput.value = recentEvents[0] || stored.lastEvent || "";
+        }
+        nameInput.value = meta.title;
+        distanceInput.value = meta.distanceKm;
+        dateInput.value = toDatetimeLocalValue(initDate);
+        lockStartCheck.checked = lockStartEnabled;
+        applyLockedDateIfNeeded(eventInput.value);
+        initializedFromPage = true;
+      } else {
+        if (!distanceInput.value.trim() && meta.distanceKm) {
+          distanceInput.value = meta.distanceKm;
+        }
+        if (
+          (!nameInput.value.trim() || nameInput.value.trim() === "Trace") &&
+          meta.title &&
+          meta.title !== "Trace"
+        ) {
+          nameInput.value = meta.title;
+        }
+      }
+    }
+
+    function renderRecentEventsBar() {
+      recentEventsBar.textContent = "";
+      if (!recentEvents.length) {
+        recentEventsBar.classList.add("is-hidden");
+        return;
+      }
+
+      const activeKey = normalizeEventKey(eventInput.value);
+      recentEvents.slice(0, MAX_RECENT_EVENTS).forEach((evName) => {
+        const key = normalizeEventKey(evName);
+        const count = Number(eventCounts[key] || 0);
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chip-btn";
+        if (activeKey && activeKey === key) {
+          chip.classList.add("is-active");
+        }
+
+        const labelSpan = document.createElement("span");
+        labelSpan.textContent = evName;
+        chip.appendChild(labelSpan);
+
+        if (count > 0) {
+          const countSpan = document.createElement("span");
+          countSpan.className = "chip-count";
+          countSpan.textContent = `· ${count}`;
+          chip.appendChild(countSpan);
+        }
+
+        chip.addEventListener("click", () => {
+          eventInput.value = evName;
+          applyLockedDateIfNeeded(evName);
+          renderRecentEventsBar();
+          renderPreview();
+        });
+
+        recentEventsBar.appendChild(chip);
+      });
+
+      recentEventsBar.classList.remove("is-hidden");
+    }
+
+    function renderQuickLabelsBar() {
+      quickLabelsBar.textContent = "";
+      QUICK_LABELS.forEach((label) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chip-btn";
+        chip.textContent = label;
+        chip.addEventListener("click", () => {
+          nameInput.value = applyQuickLabelToName(nameInput.value, label);
+          renderPreview();
+        });
+        quickLabelsBar.appendChild(chip);
+      });
     }
 
     function syncSettingsUi() {
@@ -870,6 +1274,7 @@
       strategyHint.textContent = STRATEGY_META[strat].hint;
       saveAsCheck.checked = Boolean(activeSettings.saveAs);
       modePill.textContent = activeSettings.useNative ? "Natif" : "Local";
+      lockStartCheck.checked = lockStartEnabled;
     }
 
     function getCurrentNaming() {
@@ -912,20 +1317,24 @@
       previewEl.append(extSpan);
     }
 
+    function isPanelOpen() {
+      return !panelEl.classList.contains("is-hidden");
+    }
+
     function openPanel() {
-      if (!initializedFromPage) {
-        hydrateFromPage();
-      }
+      hydrateFromPage();
       syncSettingsUi();
+      syncExportedStateUi();
+      renderRecentEventsBar();
       renderPreview();
-      launcherBtn.classList.add("is-hidden");
+      launcherWrap.classList.add("is-hidden");
       launcherBtn.setAttribute("aria-expanded", "true");
       panelEl.classList.remove("is-hidden");
     }
 
     function closePanel() {
       panelEl.classList.add("is-hidden");
-      launcherBtn.classList.remove("is-hidden");
+      launcherWrap.classList.remove("is-hidden");
       launcherBtn.setAttribute("aria-expanded", "false");
     }
 
@@ -939,14 +1348,171 @@
       await chrome.storage.local.set({ settings: activeSettings });
     }
 
+    async function saveLockedStartForEvent(eventRaw, dateVal) {
+      const key = normalizeEventKey(eventRaw);
+      if (!key || !dateVal) return;
+
+      const nextMap = { ...lockedStartByEvent, [key]: dateVal };
+      const keys = Object.keys(nextMap);
+      if (keys.length > MAX_LOCKED_STARTS) {
+        delete nextMap[keys[0]];
+      }
+      lockedStartByEvent = nextMap;
+      await chrome.storage.local.set({ lockedStartByEvent });
+    }
+
+    async function recordSuccessfulExport(eventRaw) {
+      const nextHashes = exportedHashes.filter((h) => h !== activityHash);
+      nextHashes.push(activityHash);
+      while (nextHashes.length > MAX_EXPORTED_HASHES) {
+        nextHashes.shift();
+      }
+      exportedHashes = nextHashes;
+
+      const trimmedEvent = String(eventRaw || "").trim();
+      const payload = {
+        exportedActivityHashes: exportedHashes
+      };
+
+      if (trimmedEvent) {
+        const key = normalizeEventKey(trimmedEvent);
+        const filtered = recentEvents.filter(
+          (ev) => normalizeEventKey(ev) !== key
+        );
+        recentEvents = [trimmedEvent, ...filtered].slice(0, MAX_RECENT_EVENTS);
+        eventCounts = {
+          ...eventCounts,
+          [key]: Number(eventCounts[key] || 0) + 1
+        };
+        payload.lastEvent = trimmedEvent;
+        payload.recentEvents = recentEvents;
+        payload.eventCounts = eventCounts;
+      }
+
+      await chrome.storage.local.set(payload);
+      syncExportedStateUi();
+      renderRecentEventsBar();
+    }
+
+    async function performExport({ quickMode = false } = {}) {
+      if (!initializedFromPage) {
+        hydrateFromPage();
+      }
+
+      if (
+        dateInput.value &&
+        Number.isNaN(new Date(dateInput.value).getTime())
+      ) {
+        throw new Error("Date ou heure de départ invalide.");
+      }
+
+      const naming = getCurrentNaming();
+
+      if (lockStartEnabled && naming.eventRaw && dateInput.value) {
+        await saveLockedStartForEvent(naming.eventRaw, dateInput.value);
+      }
+
+      const url = `/activities/${activityId}/streams?stream_types[]=latlng&stream_types[]=altitude&stream_types[]=time`;
+      const res = await fetch(url, {
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+        credentials: "same-origin"
+      });
+      if (!res.ok) {
+        throw new Error(`Erreur Strava HTTP ${res.status}`);
+      }
+
+      const streams = await res.json();
+      const trackName = naming.eventRaw
+        ? `${naming.eventRaw} — ${naming.nameRaw}`
+        : naming.nameRaw;
+      const gpxXml = buildGpx(streams, trackName, naming.startDate);
+
+      const resp = await chrome.runtime.sendMessage({
+        type: "DOWNLOAD_GPX",
+        folder: naming.folder,
+        fileBaseName: naming.fileBaseName,
+        rootFolder: activeSettings.rootFolder,
+        saveAs: quickMode ? activeSettings.saveAs : saveAsCheck.checked,
+        startIso: naming.startDate.toISOString(),
+        gpxXml
+      });
+
+      if (!resp?.ok) {
+        throw new Error(resp?.error || "Échec de l'enregistrement du GPX.");
+      }
+
+      await recordSuccessfulExport(naming.eventRaw);
+      return resp;
+    }
+
+    renderQuickLabelsBar();
+    syncExportedStateUi();
+    syncSettingsUi();
+
     launcherBtn.addEventListener("click", openPanel);
     closeBtn.addEventListener("click", closePanel);
 
-    panelEl.addEventListener("keydown", (evt) => {
-      if (evt.key === "Escape") {
-        evt.stopPropagation();
+    activeWindowKeydownHandler = (evt) => {
+      if (evt.key === "Escape" && isPanelOpen()) {
+        evt.preventDefault();
         closePanel();
+        return;
       }
+
+      if (evt.altKey && !evt.ctrlKey && !evt.metaKey && evt.key.toLowerCase() === "g") {
+        const target = evt.target;
+        const tag = target && target.tagName ? target.tagName.toLowerCase() : "";
+        if (
+          tag === "input" ||
+          tag === "textarea" ||
+          tag === "select" ||
+          (target && target.isContentEditable)
+        ) {
+          return;
+        }
+        evt.preventDefault();
+        if (isPanelOpen()) {
+          closePanel();
+        } else {
+          openPanel();
+        }
+      }
+    };
+    window.addEventListener("keydown", activeWindowKeydownHandler);
+
+    quickExportBtn.addEventListener("click", async () => {
+      quickExportBtn.disabled = true;
+      quickExportBtn.classList.remove("is-ok");
+      try {
+        const resp = await performExport({ quickMode: true });
+        quickExportBtn.classList.add("is-ok");
+        showPillToast(
+          resp.fallback
+            ? `Fallback Téléchargements : ${resp.path}`
+            : `Exporté : ${resp.path}`,
+          "ok"
+        );
+      } catch (err) {
+        showPillToast(err?.message || "Erreur d'export GPX.", "err");
+      } finally {
+        setTimeout(() => {
+          quickExportBtn.disabled = false;
+          quickExportBtn.classList.remove("is-ok");
+        }, 1800);
+      }
+    });
+
+    redetectBtn.addEventListener("click", () => {
+      hydrateFromPage({ force: true });
+      renderRecentEventsBar();
+      renderPreview();
+      statusEl.className = "status";
+      statusEl.textContent = "Métadonnées Strava relues.";
+      setTimeout(() => {
+        if (statusEl.textContent === "Métadonnées Strava relues.") {
+          statusEl.textContent = "";
+        }
+      }, 1800);
     });
 
     strategyBtns.forEach((btn) => {
@@ -960,8 +1526,35 @@
       });
     });
 
-    [eventInput, distanceInput, nameInput, dateInput].forEach((el) => {
+    eventInput.addEventListener("input", () => {
+      applyLockedDateIfNeeded(eventInput.value);
+      renderRecentEventsBar();
+      renderPreview();
+    });
+
+    [distanceInput, nameInput].forEach((el) => {
       el.addEventListener("input", renderPreview);
+    });
+
+    dateInput.addEventListener("input", async () => {
+      renderPreview();
+      if (lockStartEnabled && eventInput.value.trim() && dateInput.value) {
+        await saveLockedStartForEvent(eventInput.value.trim(), dateInput.value);
+      }
+    });
+
+    lockStartCheck.addEventListener("change", async () => {
+      lockStartEnabled = lockStartCheck.checked;
+      await chrome.storage.local.set({ lockStartEnabled });
+      if (lockStartEnabled && eventInput.value.trim()) {
+        const key = normalizeEventKey(eventInput.value);
+        if (lockedStartByEvent[key]) {
+          dateInput.value = lockedStartByEvent[key];
+        } else if (dateInput.value) {
+          await saveLockedStartForEvent(eventInput.value.trim(), dateInput.value);
+        }
+      }
+      renderPreview();
     });
 
     saveAsCheck.addEventListener("change", async () => {
@@ -976,47 +1569,7 @@
       statusEl.textContent = "";
 
       try {
-        if (
-          dateInput.value &&
-          Number.isNaN(new Date(dateInput.value).getTime())
-        ) {
-          throw new Error("Date ou heure de départ invalide.");
-        }
-
-        const naming = getCurrentNaming();
-        await chrome.storage.local.set({
-          lastEvent: naming.eventRaw
-        });
-
-        const url = `/activities/${activityId}/streams?stream_types[]=latlng&stream_types[]=altitude&stream_types[]=time`;
-        const res = await fetch(url, {
-          headers: { "X-Requested-With": "XMLHttpRequest" },
-          credentials: "same-origin"
-        });
-        if (!res.ok) {
-          throw new Error(`Erreur Strava HTTP ${res.status}`);
-        }
-
-        const streams = await res.json();
-        const trackName = naming.eventRaw
-          ? `${naming.eventRaw} — ${naming.nameRaw}`
-          : naming.nameRaw;
-        const gpxXml = buildGpx(streams, trackName, naming.startDate);
-
-        const resp = await chrome.runtime.sendMessage({
-          type: "DOWNLOAD_GPX",
-          folder: naming.folder,
-          fileBaseName: naming.fileBaseName,
-          rootFolder: activeSettings.rootFolder,
-          saveAs: saveAsCheck.checked,
-          startIso: naming.startDate.toISOString(),
-          gpxXml
-        });
-
-        if (!resp?.ok) {
-          throw new Error(resp?.error || "Échec de l'enregistrement du GPX.");
-        }
-
+        const resp = await performExport({ quickMode: false });
         if (resp.fallback) {
           statusEl.className = "status is-warn";
           statusEl.textContent = `Hôte natif indisponible — enregistré dans Téléchargements : ${resp.path}`;
@@ -1037,13 +1590,48 @@
       }
     });
 
-    activeRefreshCallback = (nextSettings) => {
-      activeSettings = { ...DEFAULT_SETTINGS, ...(nextSettings || {}) };
-      if (!STRATEGY_META[activeSettings.sortStrategy]) {
-        activeSettings.sortStrategy = "event";
+    activeRefreshCallback = (changes) => {
+      if (changes.settings) {
+        activeSettings = {
+          ...DEFAULT_SETTINGS,
+          ...(changes.settings.newValue || {})
+        };
+        if (!STRATEGY_META[activeSettings.sortStrategy]) {
+          activeSettings.sortStrategy = "event";
+        }
       }
+      if (changes.exportedActivityHashes) {
+        exportedHashes = Array.isArray(changes.exportedActivityHashes.newValue)
+          ? [...changes.exportedActivityHashes.newValue]
+          : [];
+      }
+      if (changes.recentEvents) {
+        recentEvents = Array.isArray(changes.recentEvents.newValue)
+          ? [...changes.recentEvents.newValue]
+          : [];
+      }
+      if (changes.eventCounts) {
+        eventCounts =
+          changes.eventCounts.newValue &&
+          typeof changes.eventCounts.newValue === "object"
+            ? { ...changes.eventCounts.newValue }
+            : {};
+      }
+      if (changes.lockedStartByEvent) {
+        lockedStartByEvent =
+          changes.lockedStartByEvent.newValue &&
+          typeof changes.lockedStartByEvent.newValue === "object"
+            ? { ...changes.lockedStartByEvent.newValue }
+            : {};
+      }
+      if (changes.lockStartEnabled) {
+        lockStartEnabled = Boolean(changes.lockStartEnabled.newValue);
+      }
+
+      syncExportedStateUi();
       syncSettingsUi();
-      if (!panelEl.classList.contains("is-hidden")) {
+      if (isPanelOpen()) {
+        renderRecentEventsBar();
         renderPreview();
       }
     };
@@ -1051,14 +1639,12 @@
     if (!storageListenerAttached) {
       storageListenerAttached = true;
       chrome.storage.onChanged.addListener((changes, area) => {
-        if (area !== "local" || !changes.settings) return;
+        if (area !== "local") return;
         if (typeof activeRefreshCallback === "function") {
-          activeRefreshCallback(changes.settings.newValue);
+          activeRefreshCallback(changes);
         }
       });
     }
-
-    syncSettingsUi();
   }
 
   function syncWithLocation() {

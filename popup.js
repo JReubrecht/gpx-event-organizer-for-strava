@@ -1,7 +1,7 @@
 const BUY_ME_A_COFFEE_USER = "Zach_myKairn";
 
 const DEFAULT_SETTINGS = {
-  rootFolder: "GPX_Organizer",
+  rootFolder: "GPX_Track_Pack",
   sortStrategy: "event",
   saveAs: false,
   useNative: false
@@ -11,24 +11,33 @@ const STRATEGY_PREVIEW = {
   event: {
     pattern: "Événement / Date_Dist_Nom",
     folder: "UTMB_2026",
-    file: "2026-08-28_42km_Reco_Col_Bonhomme.gpx"
+    file: "2026-08-28_42km_Ref_1_Col_Bonhomme.gpx"
   },
   date: {
     pattern: "Année / Mois / Date_Évén_Dist_Nom",
     folder: "2026/2026-08",
-    file: "2026-08-28_UTMB_2026_42km_Reco_Col_Bonhomme.gpx"
+    file: "2026-08-28_UTMB_2026_42km_Ref_1_Col_Bonhomme.gpx"
   },
   distance: {
     pattern: "Tranche / Dist_Date_Évén_Nom",
     folder: "30-50km",
-    file: "42km_2026-08-28_UTMB_2026_Reco_Col_Bonhomme.gpx"
+    file: "42km_2026-08-28_UTMB_2026_Ref_1_Col_Bonhomme.gpx"
   },
   name: {
     pattern: "À plat / Nom_Évén_Dist_Date",
     folder: "",
-    file: "Reco_Col_Bonhomme_UTMB_2026_42km_2026-08-28.gpx"
+    file: "Ref_1_Col_Bonhomme_UTMB_2026_42km_2026-08-28.gpx"
   }
 };
+
+const HISTORY_STORAGE_KEYS = [
+  "lastEvent",
+  "recentEvents",
+  "eventCounts",
+  "exportedActivityHashes",
+  "lockedStartByEvent",
+  "lockStartEnabled"
+];
 
 function cleanSegment(str) {
   return String(str || "")
@@ -55,7 +64,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const previewEl = document.getElementById("opt-preview");
   const patternEl = document.getElementById("opt-pattern");
   const statusEl = document.getElementById("opt-status");
-  const saveBtn = document.getElementById("btn-save");
+  const clearHistoryBtn = document.getElementById("btn-clear-history");
   const downloadsBtn = document.getElementById("btn-downloads");
   const bmcLink = document.getElementById("bmc-link");
   const strategyCards = Array.from(
@@ -86,6 +95,23 @@ document.addEventListener("DOMContentLoaded", async () => {
   useNativeEl.checked = Boolean(current.useNative) && hasNativePermission;
 
   let activeStrategy = current.sortStrategy;
+  let statusResetTimer = null;
+  let rootDebounceTimer = null;
+
+  function showStatus(text, tone = "default", autoReset = true) {
+    if (statusResetTimer) {
+      clearTimeout(statusResetTimer);
+      statusResetTimer = null;
+    }
+    statusEl.className = tone === "default" ? "status" : `status ${tone}`;
+    statusEl.textContent = text;
+    if (autoReset) {
+      statusResetTimer = setTimeout(() => {
+        statusEl.className = "status";
+        statusEl.textContent = "Enregistré automatiquement";
+      }, 2200);
+    }
+  }
 
   function syncStrategyUi() {
     strategyCards.forEach((card) => {
@@ -127,20 +153,32 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  async function saveSettingsNow() {
+    const latest = await chrome.storage.local.get("settings");
+    const nextSettings = {
+      ...DEFAULT_SETTINGS,
+      ...(latest.settings || {}),
+      rootFolder: cleanFolderPath(rootFolderEl.value),
+      sortStrategy: activeStrategy,
+      saveAs: saveAsEl.checked,
+      useNative: useNativeEl.checked
+    };
+    await chrome.storage.local.set({ settings: nextSettings });
+    showStatus("Enregistré.", "ok");
+  }
+
   strategyRadios.forEach((radio) => {
-    radio.addEventListener("change", () => {
+    radio.addEventListener("change", async () => {
       if (radio.checked && STRATEGY_PREVIEW[radio.value]) {
         activeStrategy = radio.value;
         syncStrategyUi();
         renderPreview();
+        await saveSettingsNow();
       }
     });
   });
 
   useNativeEl.addEventListener("change", async () => {
-    statusEl.className = "status";
-    statusEl.textContent = "";
-
     if (useNativeEl.checked) {
       try {
         const granted = await chrome.permissions.request({
@@ -148,42 +186,53 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
         if (!granted) {
           useNativeEl.checked = false;
-          statusEl.className = "status err";
-          statusEl.textContent =
-            "Permission nativeMessaging refusée — mode standard conservé.";
+          renderPreview();
+          showStatus(
+            "Permission nativeMessaging refusée — mode standard conservé.",
+            "err",
+            false
+          );
+          return;
         }
       } catch (err) {
         useNativeEl.checked = false;
-        statusEl.className = "status err";
-        statusEl.textContent =
-          err?.message || "Impossible d'activer la permission nativeMessaging.";
+        renderPreview();
+        showStatus(
+          err?.message || "Impossible d'activer la permission nativeMessaging.",
+          "err",
+          false
+        );
+        return;
       }
     }
     renderPreview();
+    await saveSettingsNow();
   });
 
-  [rootFolderEl, saveAsEl].forEach((el) => {
-    el.addEventListener("input", renderPreview);
-    el.addEventListener("change", renderPreview);
+  saveAsEl.addEventListener("change", async () => {
+    renderPreview();
+    await saveSettingsNow();
   });
 
-  saveBtn.addEventListener("click", async () => {
-    statusEl.className = "status";
-    statusEl.textContent = "";
+  rootFolderEl.addEventListener("input", () => {
+    renderPreview();
+    if (rootDebounceTimer) clearTimeout(rootDebounceTimer);
+    rootDebounceTimer = setTimeout(() => {
+      saveSettingsNow();
+    }, 250);
+  });
 
-    const nextSettings = {
-      rootFolder: cleanFolderPath(rootFolderEl.value),
-      sortStrategy: activeStrategy,
-      saveAs: saveAsEl.checked,
-      useNative: useNativeEl.checked
-    };
+  rootFolderEl.addEventListener("blur", () => {
+    if (rootDebounceTimer) {
+      clearTimeout(rootDebounceTimer);
+      rootDebounceTimer = null;
+    }
+    saveSettingsNow();
+  });
 
-    await chrome.storage.local.set({ settings: nextSettings });
-    statusEl.className = "status ok";
-    statusEl.textContent = "Réglages enregistrés.";
-    setTimeout(() => {
-      statusEl.textContent = "";
-    }, 2400);
+  clearHistoryBtn.addEventListener("click", async () => {
+    await chrome.storage.local.remove(HISTORY_STORAGE_KEYS);
+    showStatus("Historique local effacé.", "ok");
   });
 
   downloadsBtn.addEventListener("click", () => {

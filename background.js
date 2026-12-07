@@ -1,7 +1,7 @@
 const NATIVE_HOST_NAME = "com.strava.gpx_sorter";
 
 const DEFAULT_SETTINGS = {
-  rootFolder: "GPX_Organizer",
+  rootFolder: "GPX_Track_Pack",
   sortStrategy: "event",
   saveAs: false,
   useNative: false

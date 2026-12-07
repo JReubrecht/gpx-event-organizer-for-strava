@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#1E4D6B" />
+      <stop offset="55%" stop-color="#0F2D42" />
+      <stop offset="100%" stop-color="#0D1B2A" />
+    </linearGradient>
+  </defs>
+
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bgGrad)" />
+  <rect x="4.75" y="4.75" width="118.5" height="118.5" rx="27.25" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="1.5" />
+
+  <!-- Trace secondaire Émeraude (départ aligné à x=28, même épaisseur 8) -->
+  <path
+    d="M 28 100 H 70 A 25 25 0 0 0 95 75"
+    stroke="#14C38E"
+    stroke-width="8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Sentier principal en lacets (départ aligné à x=28) -->
+  <path
+    d="M 28 88 H 70 A 13 13 0 0 0 70 62 H 50 A 13 13 0 0 1 50 36 H 64"
+    stroke="#FFFFFF"
+    stroke-width="8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Galet sommital Corail incliné (-14°) -->
+  <ellipse cx="92" cy="36" rx="13" ry="9.5" transform="rotate(-14 92 36)" fill="#FF5A36" />
+</svg>
