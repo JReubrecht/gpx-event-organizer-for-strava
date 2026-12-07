@@ -56,7 +56,7 @@ CONFIDENTIALITÉ & RESPECT DES DONNÉES
 
 CODE SOURCE & SOUTIEN
 • Code source ouvert (licence MIT) : https://github.com/JReubrecht/gpx-event-organizer-for-strava
-• Extension 100 % gratuite. Un lien facultatif dans la fenêtre de réglages permet de soutenir le projet sur Buy Me a Coffee : https://buymeacoffee.com/TON_PSEUDO
+• Extension 100 % gratuite. Un lien facultatif dans la fenêtre de réglages permet de soutenir le projet sur Buy Me a Coffee : https://buymeacoffee.com/Zach_myKairn
 ```
 
 ### English version
@@ -78,7 +78,7 @@ PRIVACY FIRST
 
 OPEN SOURCE & SUPPORT
 • Source code (MIT License): https://github.com/JReubrecht/gpx-event-organizer-for-strava
-• 100% free. An optional link in the extension popup lets users support development via Buy Me a Coffee: https://buymeacoffee.com/TON_PSEUDO
+• 100% free. An optional link in the extension popup lets users support development via Buy Me a Coffee: https://buymeacoffee.com/Zach_myKairn
 ```
 
 ---

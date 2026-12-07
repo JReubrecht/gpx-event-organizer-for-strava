@@ -28,7 +28,7 @@ L'extension utilise `chrome.storage.local` exclusivement sur votre appareil afin
 Ces données ne quittent jamais votre navigateur et ne sont ni partagées ni revendues.
 
 ### 4. Lien externe volontaire (Buy Me a Coffee)
-La fenêtre popup de l'extension contient un lien HTML statique et facultatif vers **Buy Me a Coffee** (`https://buymeacoffee.com/TON_PSEUDO`) pour soutenir volontairement le développement open-source. Aucun script externe n'est chargé par l'extension. Si vous cliquez volontairement sur ce lien, vous êtes redirigé vers un site tiers soumis à sa propre politique de confidentialité.
+La fenêtre popup de l'extension contient un lien HTML statique et facultatif vers **Buy Me a Coffee** (`https://buymeacoffee.com/Zach_myKairn`) pour soutenir volontairement le développement open-source. Aucun script externe n'est chargé par l'extension. Si vous cliquez volontairement sur ce lien, vous êtes redirigé vers un site tiers soumis à sa propre politique de confidentialité.
 
 ---
 
@@ -55,4 +55,4 @@ The extension uses `chrome.storage.local` solely on your device to remember your
 This data never leaves your browser and is never sold or shared with third parties.
 
 ### 4. Voluntary External Link (Buy Me a Coffee)
-The extension popup includes an optional static HTML link to **Buy Me a Coffee** (`https://buymeacoffee.com/TON_PSEUDO`) for voluntary open-source support. No external script or tracking widget is loaded by the extension. If you choose to click that link, you will be directed to a third-party website governed by its own privacy policy.
+The extension popup includes an optional static HTML link to **Buy Me a Coffee** (`https://buymeacoffee.com/Zach_myKairn`) for voluntary open-source support. No external script or tracking widget is loaded by the extension. If you choose to click that link, you will be directed to a third-party website governed by its own privacy policy.

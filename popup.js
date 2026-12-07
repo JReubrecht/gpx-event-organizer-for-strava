@@ -1,5 +1,5 @@
 // Remplacer par votre identifiant Buy Me a Coffee avant publication :
-const BUY_ME_A_COFFEE_USER = "TON_PSEUDO";
+const BUY_ME_A_COFFEE_USER = "Zach_myKairn";
 
 const DEFAULT_SETTINGS = {
   rootFolder: "GPX_Organizer",
