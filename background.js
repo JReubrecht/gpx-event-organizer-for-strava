@@ -2,6 +2,7 @@ const NATIVE_HOST_NAME = "com.strava.gpx_sorter";
 
 const DEFAULT_SETTINGS = {
   rootFolder: "GPX_Organizer",
+  sortStrategy: "event",
   saveAs: false,
   useNative: false
 };
@@ -13,7 +14,10 @@ function sanitizeSegment(segment, fallback = "") {
     .replace(/[^a-zA-Z0-9._-]+/g, "_")
     .replace(/^[._]+|[._]+$/g, "")
     .slice(0, 80);
-  return cleaned || fallback;
+  if (!cleaned || cleaned === "." || cleaned === "..") {
+    return fallback;
+  }
+  return cleaned;
 }
 
 function sanitizeFolderPath(rawPath) {
@@ -27,7 +31,7 @@ function sanitizeFolderPath(rawPath) {
 
 function buildDownloadPath(rootFolder, folder, fileBaseName) {
   const root = sanitizeFolderPath(rootFolder);
-  const sub = sanitizeSegment(folder, "Evenement");
+  const sub = sanitizeFolderPath(folder);
   let file = sanitizeSegment(fileBaseName, "trace.gpx");
   if (!file.toLowerCase().endsWith(".gpx")) {
     file += ".gpx";

@@ -29,7 +29,19 @@ def send_message(payload: dict):
 def safe_segment(name: str, fallback: str) -> str:
     cleaned = re.sub(r"[^a-zA-Z0-9._-]+", "_", (name or "").strip())
     cleaned = cleaned.strip("._")
-    return cleaned[:100] or fallback
+    if not cleaned or cleaned in (".", ".."):
+        return fallback
+    return cleaned[:100]
+
+
+def safe_folder_parts(raw_folder: str) -> list[str]:
+    normalized = (raw_folder or "").replace("\\", "/")
+    parts = []
+    for part in normalized.split("/"):
+        cleaned = safe_segment(part, "")
+        if cleaned:
+            parts.append(cleaned)
+    return parts
 
 
 def main():
@@ -41,12 +53,14 @@ def main():
         config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
         base_dir = Path(config["dest_dir"]).expanduser().resolve()
 
-        folder = safe_segment(msg.get("folder", ""), "Evenement")
+        folder_parts = safe_folder_parts(msg.get("folder", ""))
         filename = safe_segment(msg.get("fileBaseName", ""), "trace.gpx")
         if not filename.lower().endswith(".gpx"):
             filename += ".gpx"
 
-        target_dir = base_dir / folder
+        target_dir = base_dir.joinpath(*folder_parts).resolve() if folder_parts else base_dir
+        if base_dir != target_dir and base_dir not in target_dir.parents:
+            raise ValueError("Chemin de destination non autorisé.")
         target_dir.mkdir(parents=True, exist_ok=True)
 
         dest = target_dir / filename

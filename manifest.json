@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "GPX Event Organizer for Strava",
   "version": "1.0.0",
-  "description": "Outil indépendant (non affilié à Strava) pour exporter et classer localement vos traces GPX par événement et par date.",
+  "description": "Outil indépendant (non affilié à Strava) pour exporter et classer localement vos traces GPX par événement, date, distance ou nom.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",

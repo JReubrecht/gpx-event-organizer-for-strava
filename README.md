@@ -20,13 +20,14 @@ Extension Chrome (Manifest V3) open-source pour **exporter, nommer proprement et
 
 ## Fonctionnalités
 
-- Barre flottante discrète et repliable sur les pages `https://www.strava.com/activities/*` (compatible avec la navigation dynamique SPA).
-- Champs structurés :
-  - **Événement / Dossier** (mémorisé entre deux exports)
-  - **Étiquette / Type** avec suggestions (`Course`, `Reco`, `Sortie_Longue`, `Entrainement`, `Trace_A`, `Trace_B`)
-  - **Date & heure de départ** (modifiable)
-  - **Option « Choisir le dossier manuellement »** (`saveAs`, désactivée par défaut)
-  - **Aperçu en direct** du chemin de sauvegarde (`Téléchargements/<Racine>/<Evenement>/<YYYY-MM-DD_HHMM>_<Evenement>_<Etiquette>.gpx`)
+- **Discret par défaut** : aucune fenêtre ne s'ouvre automatiquement au chargement d'une activité Strava. Un simple bouton discret `GPX` reste disponible en bas à droite et n'ouvre le panneau qu'à la demande (fermeture par `×` ou `Échap`, compatible avec la navigation SPA).
+- **4 stratégies de rangement claires** (configurables dans la popup et ajustables avant chaque export) :
+  - **Par événement** : `<Racine>/<Événement>/<Date>_<Distance>_<Nom>.gpx`
+  - **Par date** : `<Racine>/<AAAA>/<AAAA-MM>/<Date>_<Événement>_<Distance>_<Nom>.gpx`
+  - **Par distance** : `<Racine>/<Tranche km>/<Distance>_<Date>_<Événement>_<Nom>.gpx`
+  - **Par nom (à plat)** : `<Racine>/<Nom>_<Événement>_<Distance>_<Date>.gpx`
+- **Champs préremplis et modifiables** : Événement, Nom de la trace, Date & heure de départ, Distance (détectée automatiquement sur la page Strava).
+- **Aperçu en direct** du chemin complet avant export et option **Enregistrer sous** (`saveAs`, désactivée par défaut).
 - Fonctionne immédiatement via l'API standard `chrome.downloads`, sans script externe ni configuration.
 
 ---
