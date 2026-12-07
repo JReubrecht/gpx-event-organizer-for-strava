@@ -1,6 +1,6 @@
 # GPX Event Organizer for Strava
 
-[![Support on Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Soutenir%20le%20projet-FFDD00?style=flat&logo=buy-me-a-coffee&logoColor=000000)](https://buymeacoffee.com/TON_PSEUDO)
+[![Support on Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Soutenir%20le%20projet-FFDD00?style=flat&logo=buy-me-a-coffee&logoColor=000000)](https://buymeacoffee.com/Zach_myKairn)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Extension Chrome (Manifest V3) open-source pour **exporter, nommer proprement et classer localement** vos traces GPX depuis les pages d'activités Strava par événement et par date.
