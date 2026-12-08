@@ -49,6 +49,7 @@ FONCTIONNALITÉS PRINCIPALES
 • Pensé pour la collecte multi-traces : pastille locale « Déjà exportée », historique des 5 derniers événements avec compteur, et étiquettes rapides (Ref 1, Top 10, Reco, Allure cible, Course).
 • Alignement optionnel du départ : synchronisez l'heure de départ d'un même événement sur toutes ses traces pour les comparer ou les superposer facilement en replay.
 • Export GPX 1.1 propre : tracé GPS (lat/lon), altitude et horodatage, avec aperçu en direct du chemin final et option « Enregistrer sous ».
+• Envoi direct vers Race Replay Studio (myKairn), au choix : destination « Télécharger », « Studio » ou « Les deux ». Jusqu'à 8 traces dans un pack Studio, ouvert en un clic dans le studio vidéo 3D.
 • Mode avancé optionnel : prise en charge facultative d'un hôte natif local (Native Messaging) pour écrire hors du dossier Téléchargements.
 
 CONFIDENTIALITÉ & RESPECT DES DONNÉES
@@ -108,7 +109,7 @@ Required to save the generated GPX 1.1 file locally into the user's Downloads fo
 
 ### `storage`
 ```text
-Required to persist the user's local preferences inside chrome.storage.local (root subfolder name, sorting strategy, last 5 event names and local counts, optional shared event start time, non-reversible local exported indicator hashes, and optional Save As / Native Messaging toggles). No data leaves the browser.
+Required to persist the user's local preferences inside chrome.storage.local (root subfolder name, sorting strategy, last 5 event names and local counts, optional shared event start time, non-reversible local exported indicator hashes, and optional Save As / Native Messaging toggles). It also keeps the optional Studio pack (up to 8 GPX tracks the user chose to send to Race Replay Studio) in chrome.storage.session, cleared when the browser closes or once the studio retrieves it. No data leaves the browser without an explicit user action.
 ```
 
 ### `optional_permissions: ["nativeMessaging"]`
@@ -119,6 +120,11 @@ Optional permission requested only when the user explicitly enables the advanced
 ### `host_permissions: ["https://www.strava.com/*"]`
 ```text
 Required so the content script on https://www.strava.com/activities/* can inject the floating export pill/panel and fetch the activity's minimal GPS streams (latlng, altitude, time) using the user's active same-origin Strava session when the user clicks Export.
+```
+
+### `externally_connectable: ["https://www.mykairn.fr/*", "https://mykairn.fr/*"]`
+```text
+Used only when the user chooses the "Studio" destination and clicks "Ouvrir dans Race Replay Studio". The extension opens the myKairn Race Replay Studio page, which asks the extension (chrome.runtime.sendMessage) for the GPX tracks the user put in the Studio pack. The background script checks the sender origin, answers once, then clears the pack. No other site can connect, and no data is sent without this explicit user action.
 ```
 
 ---

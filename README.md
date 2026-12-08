@@ -32,6 +32,7 @@ Extension Chrome (Manifest V3) open-source pour **collecter, horodater et classe
   - **Distance** : `<Racine>/<Tranche km>/<Distance>_<Date>_<Événement>_<Nom>.gpx`
   - **Nom (à plat)** : `<Racine>/<Nom>_<Événement>_<Distance>_<Date>.gpx`
 - **Champs préremplis et re-détectables (`↺`)** : Événement, Nom de la trace, Date & heure de départ, Distance (détectée automatiquement sur la page Strava), aperçu en direct du chemin final et option **Enregistrer sous** (`saveAs`).
+- **Envoi direct vers Race Replay Studio (myKairn)**, au choix de l'utilisateur : destination *Télécharger*, *Studio* ou *Les deux*. Les traces s'ajoutent à un **pack Studio** (8 au plus, mémoire de session) puis *Ouvrir dans Race Replay Studio* ouvre `https://www.mykairn.fr/replay-studio` qui récupère le pack une seule fois (`externally_connectable`, origine vérifiée) et lit les GPX dans le navigateur. Compte myKairn gratuit demandé.
 - Fonctionne immédiatement via l'API standard `chrome.downloads`, sans script externe ni configuration.
 
 ---

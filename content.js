@@ -10,7 +10,24 @@
     rootFolder: "GPX_Track_Pack",
     sortStrategy: "event",
     saveAs: false,
-    useNative: false
+    useNative: false,
+    destination: "download"
+  };
+
+  // Destination de l'export, au choix de l'utilisateur : fichier, pack Race Replay Studio, ou les deux.
+  const DESTINATION_META = {
+    download: {
+      button: "Exporter le GPX",
+      hint: "Fichier GPX rangé dans vos Téléchargements."
+    },
+    studio: {
+      button: "Ajouter au pack Studio",
+      hint: "Ajoutée au pack Race Replay Studio (myKairn, jusqu'à 8 traces). Aucun fichier téléchargé."
+    },
+    both: {
+      button: "Exporter + ajouter au Studio",
+      hint: "Fichier GPX téléchargé et trace ajoutée au pack Race Replay Studio."
+    }
   };
 
   const STRATEGY_META = {
@@ -642,6 +659,77 @@
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
     }
 
+    .segmented.segmented-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .studio-pack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 9px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+
+    .studio-pack-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .studio-pack-count {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #0f2d42;
+    }
+
+    .studio-pack-note {
+      font-size: 10.5px;
+      color: #64748b;
+    }
+
+    .link-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 0;
+    }
+
+    .link-btn:hover {
+      color: #0f172a;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #0f2d42;
+      border-radius: 7px;
+      background: #ffffff;
+      color: #0f2d42;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background-color 0.14s ease;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #f1f5f9;
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
     .strategy-hint {
       margin-top: 5px;
       font-size: 11px;
@@ -1095,18 +1183,37 @@
             </div>
           </div>
 
-          <div class="preview-box">
+          <div>
+            <span class="block-label">Destination</span>
+            <div class="segmented segmented-3" id="destination-bar" role="tablist" aria-label="Destination">
+              <button type="button" class="seg-btn" data-destination="download" role="tab">Télécharger</button>
+              <button type="button" class="seg-btn" data-destination="studio" role="tab">Studio</button>
+              <button type="button" class="seg-btn" data-destination="both" role="tab">Les deux</button>
+            </div>
+            <div class="strategy-hint" id="destination-hint"></div>
+          </div>
+
+          <div class="preview-box" id="preview-box">
             <div class="preview-caption">Aperçu du classement</div>
             <div class="preview-path" id="preview-path"></div>
           </div>
 
-          <label class="check-row">
+          <label class="check-row" id="save-as-row">
             <input id="f-save-as" type="checkbox" />
             <span>Choisir le dossier manuellement (Enregistrer sous)</span>
           </label>
 
           <button type="button" class="btn-primary" id="export-btn">Exporter le GPX</button>
           <div class="status" id="status" role="status"></div>
+
+          <div class="studio-pack is-hidden" id="studio-pack">
+            <div class="studio-pack-head">
+              <span class="studio-pack-count" id="studio-pack-count"></span>
+              <button type="button" class="link-btn" id="studio-clear-btn">Vider</button>
+            </div>
+            <button type="button" class="btn-secondary" id="studio-open-btn">Ouvrir dans Race Replay Studio</button>
+            <span class="studio-pack-note">Connexion à un compte myKairn (gratuit) demandée. Les traces sont lues dans votre navigateur.</span>
+          </div>
         </div>
 
         <footer class="panel-footer">
@@ -1132,7 +1239,7 @@
     const closeBtn = shadow.getElementById("close-btn");
     const exportedBadge = shadow.getElementById("exported-badge");
     const modePill = shadow.getElementById("mode-pill");
-    const strategyBtns = Array.from(shadow.querySelectorAll(".seg-btn"));
+    const strategyBtns = Array.from(shadow.querySelectorAll("[data-strategy]"));
     const strategyHint = shadow.getElementById("strategy-hint");
     const redetectBtn = shadow.getElementById("redetect-btn");
     const eventInput = shadow.getElementById("f-event");
@@ -1145,6 +1252,14 @@
     const saveAsCheck = shadow.getElementById("f-save-as");
     const previewEl = shadow.getElementById("preview-path");
     const exportBtn = shadow.getElementById("export-btn");
+    const destinationBtns = Array.from(shadow.querySelectorAll("[data-destination]"));
+    const destinationHint = shadow.getElementById("destination-hint");
+    const previewBox = shadow.getElementById("preview-box");
+    const saveAsRow = shadow.getElementById("save-as-row");
+    const studioPackEl = shadow.getElementById("studio-pack");
+    const studioPackCount = shadow.getElementById("studio-pack-count");
+    const studioOpenBtn = shadow.getElementById("studio-open-btn");
+    const studioClearBtn = shadow.getElementById("studio-clear-btn");
     const statusEl = shadow.getElementById("status");
 
     let initDate = new Date();
@@ -1274,7 +1389,56 @@
       strategyHint.textContent = STRATEGY_META[strat].hint;
       saveAsCheck.checked = Boolean(activeSettings.saveAs);
       modePill.textContent = activeSettings.useNative ? "Natif" : "Local";
+      const destination = currentDestination();
+      destinationBtns.forEach((btn) => {
+        const isActive = btn.dataset.destination === destination;
+        btn.classList.toggle("is-active", isActive);
+        btn.setAttribute("aria-selected", String(isActive));
+      });
+      destinationHint.textContent = DESTINATION_META[destination].hint;
+      // Pack Studio seul : le rangement en dossier ne s'applique pas.
+      previewBox.classList.toggle("is-hidden", destination === "studio");
+      saveAsRow.classList.toggle("is-hidden", destination === "studio");
+      if (!exportBtn.disabled) {
+        exportBtn.textContent = DESTINATION_META[destination].button;
+      }
       lockStartCheck.checked = lockStartEnabled;
+    }
+
+    function currentDestination() {
+      return DESTINATION_META[activeSettings.destination]
+        ? activeSettings.destination
+        : "download";
+    }
+
+    function renderStudioPack(count, max = 8) {
+      const n = Number(count) || 0;
+      studioPackEl.classList.toggle("is-hidden", n === 0);
+      studioPackCount.textContent = `Pack Studio : ${n}/${max} trace${n > 1 ? "s" : ""}`;
+    }
+
+    async function refreshStudioPack() {
+      try {
+        const resp = await chrome.runtime.sendMessage({ type: "STUDIO_PACK_STATUS" });
+        if (resp?.ok) renderStudioPack(resp.count, resp.max);
+      } catch {
+        renderStudioPack(0);
+      }
+    }
+
+    function describeExport(resp) {
+      const parts = [];
+      if (resp.path) {
+        parts.push(
+          resp.fallback
+            ? `Hôte natif indisponible — Téléchargements : ${resp.path}`
+            : `Enregistré : ${resp.path}`
+        );
+      }
+      if (resp.studioCount !== undefined) {
+        parts.push(`Pack Studio : ${resp.studioCount}/${resp.studioMax}`);
+      }
+      return parts.join(" · ") || "Export terminé.";
     }
 
     function getCurrentNaming() {
@@ -1322,6 +1486,7 @@
     }
 
     function openPanel() {
+      refreshStudioPack();
       hydrateFromPage();
       syncSettingsUi();
       syncExportedStateUi();
@@ -1426,19 +1591,36 @@
         ? `${naming.eventRaw} — ${naming.nameRaw}`
         : naming.nameRaw;
       const gpxXml = buildGpx(streams, trackName, naming.startDate);
+      const destination = currentDestination();
+      let resp = { ok: true };
 
-      const resp = await chrome.runtime.sendMessage({
-        type: "DOWNLOAD_GPX",
-        folder: naming.folder,
-        fileBaseName: naming.fileBaseName,
-        rootFolder: activeSettings.rootFolder,
-        saveAs: quickMode ? activeSettings.saveAs : saveAsCheck.checked,
-        startIso: naming.startDate.toISOString(),
-        gpxXml
-      });
+      if (destination !== "studio") {
+        resp = await chrome.runtime.sendMessage({
+          type: "DOWNLOAD_GPX",
+          folder: naming.folder,
+          fileBaseName: naming.fileBaseName,
+          rootFolder: activeSettings.rootFolder,
+          saveAs: quickMode ? activeSettings.saveAs : saveAsCheck.checked,
+          startIso: naming.startDate.toISOString(),
+          gpxXml
+        });
 
-      if (!resp?.ok) {
-        throw new Error(resp?.error || "Échec de l'enregistrement du GPX.");
+        if (!resp?.ok) {
+          throw new Error(resp?.error || "Échec de l'enregistrement du GPX.");
+        }
+      }
+
+      if (destination !== "download") {
+        const studioResp = await chrome.runtime.sendMessage({
+          type: "STUDIO_ADD_TRACE",
+          fileBaseName: naming.fileBaseName,
+          gpxXml
+        });
+        if (!studioResp?.ok) {
+          throw new Error(studioResp?.error || "Ajout au pack Studio impossible.");
+        }
+        resp = { ...resp, studioCount: studioResp.count, studioMax: studioResp.max };
+        renderStudioPack(studioResp.count, studioResp.max);
       }
 
       await recordSuccessfulExport(naming.eventRaw);
@@ -1448,6 +1630,7 @@
     renderQuickLabelsBar();
     syncExportedStateUi();
     syncSettingsUi();
+    refreshStudioPack();
 
     launcherBtn.addEventListener("click", openPanel);
     closeBtn.addEventListener("click", closePanel);
@@ -1486,12 +1669,7 @@
       try {
         const resp = await performExport({ quickMode: true });
         quickExportBtn.classList.add("is-ok");
-        showPillToast(
-          resp.fallback
-            ? `Fallback Téléchargements : ${resp.path}`
-            : `Exporté : ${resp.path}`,
-          "ok"
-        );
+        showPillToast(describeExport(resp), "ok");
       } catch (err) {
         showPillToast(err?.message || "Erreur d'export GPX.", "err");
       } finally {
@@ -1557,6 +1735,36 @@
       renderPreview();
     });
 
+    destinationBtns.forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const next = btn.dataset.destination;
+        if (!DESTINATION_META[next]) return;
+        activeSettings.destination = next;
+        syncSettingsUi();
+        await persistSettingsPatch({ destination: next });
+      });
+    });
+
+    studioOpenBtn.addEventListener("click", async () => {
+      studioOpenBtn.disabled = true;
+      try {
+        const resp = await chrome.runtime.sendMessage({ type: "STUDIO_OPEN" });
+        if (!resp?.ok) throw new Error(resp?.error || "Ouverture du studio impossible.");
+        statusEl.className = "status is-ok";
+        statusEl.textContent = "Race Replay Studio ouvert dans un nouvel onglet.";
+      } catch (err) {
+        statusEl.className = "status is-err";
+        statusEl.textContent = err?.message || "Ouverture du studio impossible.";
+      } finally {
+        studioOpenBtn.disabled = false;
+      }
+    });
+
+    studioClearBtn.addEventListener("click", async () => {
+      await chrome.runtime.sendMessage({ type: "STUDIO_CLEAR" });
+      renderStudioPack(0);
+    });
+
     saveAsCheck.addEventListener("change", async () => {
       await persistSettingsPatch({ saveAs: saveAsCheck.checked });
       renderPreview();
@@ -1570,14 +1778,9 @@
 
       try {
         const resp = await performExport({ quickMode: false });
-        if (resp.fallback) {
-          statusEl.className = "status is-warn";
-          statusEl.textContent = `Hôte natif indisponible — enregistré dans Téléchargements : ${resp.path}`;
-        } else {
-          statusEl.className = "status is-ok";
-          statusEl.textContent = `Enregistré : ${resp.path}`;
-        }
-        exportBtn.textContent = "GPX exporté";
+        statusEl.className = resp.fallback ? "status is-warn" : "status is-ok";
+        statusEl.textContent = describeExport(resp);
+        exportBtn.textContent = currentDestination() === "studio" ? "Ajoutée au pack" : "GPX exporté";
       } catch (err) {
         statusEl.className = "status is-err";
         statusEl.textContent = err?.message || "Erreur inattendue.";
@@ -1585,7 +1788,7 @@
       } finally {
         setTimeout(() => {
           exportBtn.disabled = false;
-          exportBtn.textContent = "Exporter le GPX";
+          exportBtn.textContent = DESTINATION_META[currentDestination()].button;
         }, 2200);
       }
     });

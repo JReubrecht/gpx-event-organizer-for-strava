@@ -1,6 +1,6 @@
 # Politique de confidentialité / Privacy Policy
 
-**Dernière mise à jour / Last updated:** 2026-12-07  
+**Dernière mise à jour / Last updated:** 2026-12-08  
 **Extension :** GPX Track Pack for Strava
 
 ---
@@ -31,6 +31,9 @@ Ces données ne quittent jamais votre navigateur, peuvent être effacées en 1 c
 ### 4. Lien externe volontaire (Buy Me a Coffee)
 La fenêtre popup et le panneau de l'extension contiennent un lien HTML statique et facultatif vers **Buy Me a Coffee** (`https://buymeacoffee.com/Zach_myKairn`) pour soutenir volontairement le développement open-source. Aucun script externe n'est chargé par l'extension. Si vous cliquez volontairement sur ce lien, vous êtes redirigé vers un site tiers soumis à sa propre politique de confidentialité.
 
+### 5. Envoi volontaire vers Race Replay Studio (myKairn)
+Si vous choisissez la destination **« Studio »** ou **« Les deux »** dans le panneau, la trace GPX générée est ajoutée à un **pack Studio** gardé dans `chrome.storage.session` (mémoire de session, effacée à la fermeture du navigateur, au plus 8 traces, expirée après 6 h). Rien n'est envoyé tant que vous ne cliquez pas sur **« Ouvrir dans Race Replay Studio »** : l'extension ouvre alors `https://www.mykairn.fr/replay-studio`, et seule cette page (déclarée dans `externally_connectable`) peut récupérer le pack, **une seule fois** ; il est vidé aussitôt. Le studio lit les GPX dans votre navigateur pour calculer la vidéo, sans les téléverser sur un serveur. Le studio demande la connexion à un compte myKairn, soumis à sa propre politique de confidentialité. Le bouton **« Vider »** efface le pack à tout moment.
+
 ---
 
 ## English Version
@@ -55,6 +58,9 @@ The extension uses `chrome.storage.local` solely on your device to remember your
 - download preferences (`saveAs`, optional `nativeMessaging` toggle).
 
 This data never leaves your browser, can be cleared in 1 click from the popup, and is never sold or shared with third parties.
+
+### 5. Voluntary hand-off to Race Replay Studio (myKairn)
+If you pick the **"Studio"** or **"Les deux"** (both) destination in the panel, the generated GPX track is added to a **Studio pack** kept in `chrome.storage.session` (session memory, cleared when the browser closes, at most 8 tracks, expiring after 6 hours). Nothing is sent until you click **"Ouvrir dans Race Replay Studio"**: the extension then opens `https://www.mykairn.fr/replay-studio`, and only that page (declared in `externally_connectable`) can retrieve the pack, **once**; it is cleared right away. The studio reads the GPX files inside your browser to render the video and does not upload them to a server. The studio requires signing in to a myKairn account, governed by its own privacy policy. The **"Vider"** (clear) button empties the pack at any time.
 
 ### 4. Voluntary External Link (Buy Me a Coffee)
 The extension popup and panel include an optional static HTML link to **Buy Me a Coffee** (`https://buymeacoffee.com/Zach_myKairn`) for voluntary open-source support. No external script or tracking widget is loaded by the extension. If you choose to click that link, you will be directed to a third-party website governed by its own privacy policy.
